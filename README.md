@@ -4,7 +4,13 @@
 
 ---
 
-## Original Project (Modules 1–3)
+## Demo
+
+[![Watch the demo](https://cdn.loom.com/sessions/thumbnails/01f96b958fe04b8d9961e6820424078f-with-play.gif)](https://www.loom.com/share/01f96b958fe04b8d9961e6820424078f)
+
+---
+
+## Original Project (Modules 4-5)
 
 The original PawPal+ was built in Modules 4-5 as a pure algorithmic scheduling tool with no AI features. Its goals were to let a pet owner enter their pets and care tasks, then automatically generate an optimized daily plan that fit within their available time budget. The system sorted tasks by time-of-day preference and priority, detected scheduling conflicts, and produced a plain-text summary explaining which tasks were scheduled and which were skipped.
 
@@ -12,7 +18,7 @@ The original PawPal+ was built in Modules 4-5 as a pure algorithmic scheduling t
 
 ## Title and Summary
 
-**PawPal+ — AI-Powered Pet Care Scheduler**
+**PawPal+ : AI-Powered Pet Care Scheduler**
 
 PawPal+ helps busy pet owners stay consistent with pet care by automatically suggesting the right tasks for their pet based on species and age, then building an optimized daily schedule. Instead of guessing what a 9-year-old dog needs versus a kitten, the app retrieves expert care guidelines and uses Gemini to turn them into a personalized task list and schedule explanation. This matters because pet care routines are easy to neglect when owners are unsure what to prioritize — PawPal+ removes the guesswork.
 
@@ -22,10 +28,10 @@ PawPal+ helps busy pet owners stay consistent with pet care by automatically sug
 
 The system has two RAG pipelines that run at different moments:
 
-**RAG Flow 1 — Task Suggestion (when a pet is added)**
+**RAG Flow 1: Task Suggestion (when a pet is added)**
 The owner enters a pet's name, species, and age. The retriever searches the local Knowledge Base for matching guidelines (filtered by species and age group). Those guidelines are passed to Gemini, which returns a structured JSON list of 3–5 recommended tasks. These are auto-added to the task table, and the owner can delete any they don't want.
 
-**RAG Flow 2 — Schedule Reasoning (when the schedule is generated)**
+**RAG Flow 2: Schedule Reasoning (when the schedule is generated)**
 The Scheduler runs its greedy algorithm to produce a DailyPlan. The same retriever fetches relevant guidelines for that pet, and Gemini uses both the schedule data and the retrieved guidelines to write a personalized, natural-language explanation of the plan.
 
 **Key components:**
@@ -61,7 +67,7 @@ pip install -r requirements.txt
 
 **4. Run the app**
 
-Run the game by typing ```python -m streamlit run app.py in your terminal```
+Run the app by typing ```python -m streamlit run app.py``` in your terminal
 
 
 **5. Enter your API key**
@@ -71,7 +77,7 @@ Run the game by typing ```python -m streamlit run app.py in your terminal```
 
 ## Sample Interactions
 
-### Example 1 — Adding a senior dog
+### Example 1: Adding a senior dog
 
 **Input:** Owner adds *Mochi*, species: dog, age: 9
 
@@ -87,7 +93,7 @@ The retriever matched the senior dog guidelines (shorter walks, joint care, cons
 
 ---
 
-### Example 2 — Generating a schedule with limited time
+### Example 2: Generating a schedule with limited time
 
 **Input:** Owner: Jordan, 45 available minutes. Mochi has 5 tasks totalling 60 min.
 
@@ -108,7 +114,7 @@ Skipped (2 tasks):
 
 ---
 
-### Example 3 — Adding a kitten
+### Example 3: Adding a kitten
 
 **Input:** Owner adds *Luna*, species: cat, age: 0
 
@@ -127,18 +133,18 @@ The retriever matched the kitten guideline recommending 3–4 small meals daily 
 ## Design Decisions
 
 **Why RAG instead of just prompting Gemini directly?**
-Without retrieval, Gemini would generate plausible-sounding but generic advice (e.g., "dogs need exercise"). With the Knowledge Base, the advice is grounded in specific, curated guidelines matched to the exact species and age — the model cannot invent durations or facts not in the retrieved context.
+Without retrieval, Gemini would generate plausible-sounding but generic advice (e.g., "dogs need exercise"). With the Knowledge Base, the advice is grounded in specific, curated guidelines matched to the exact species and age, the model cannot invent durations or facts not in the retrieved context.
 
 **Why a local knowledge base instead of a vector store?**
 For 14 guidelines, a simple keyword-and-category matcher is faster, cheaper, and fully offline. A vector database would only add value if the knowledge base grew to hundreds of entries.
 
 **Why a greedy scheduler instead of an optimal one?**
-Greedy is predictable and easy to explain — users can understand why tasks were skipped. An optimal bin-packing approach would be harder to justify in the AI reasoning step and would add complexity for marginal real-world benefit.
+Greedy is predictable and easy to explain: users can understand why tasks were skipped. An optimal bin-packing approach would be harder to justify in the AI reasoning step and would add complexity for marginal real-world benefit.
 
-**Trade-off — auto-add vs. checkbox confirmation:**
+**Trade-off: auto-add vs. checkbox confirmation:**
 Tasks are auto-added when a pet is created so users immediately see a realistic schedule. The delete button gives full control without adding a confirmation step that would slow down the workflow.
 
-**Trade-off — API key in sidebar vs. environment variable:**
+**Trade-off: API key in sidebar vs. environment variable:**
 The sidebar input keeps the app self-contained and easy to demo without any setup beyond `streamlit run`. For a production deployment, the key should move to a server-side environment variable.
 
 ---
@@ -155,26 +161,26 @@ pytest test_pawpal.py -v
 Tests are split into two groups:
 
 **Scheduling logic (3 tests):**
-1. `test_mark_complete_changes_status` — verifies task status transitions correctly from `pending` to `complete`
-2. `test_add_task_increases_count` — verifies pet task count increments when a task is added
-3. `test_sort_by_time_then_priority` — verifies the scheduler sorts by time slot first, then by priority
+1. `test_mark_complete_changes_status`: verifies task status transitions correctly from `pending` to `complete`
+2. `test_add_task_increases_count`: verifies pet task count increments when a task is added
+3. `test_sort_by_time_then_priority`: verifies the scheduler sorts by time slot first, then by priority
 
 **RAG retriever (5 tests, no API key required):**
-4. `test_retriever_returns_results_for_adult_dog` — retriever returns at least one guideline for an adult dog with a walk task
-5. `test_retriever_senior_dog_gets_senior_guidelines` — a 9-year-old dog receives senior-specific walking advice (not generic adult advice)
-6. `test_retriever_kitten_gets_kitten_guidelines` — a cat aged 0 receives kitten-specific feeding guidelines
-7. `test_retriever_meds_guideline_always_present` — medication guideline is always retrieved when the meds category is requested
-8. `test_retriever_no_cross_species_bleed` — cat-specific guidelines do not appear when retrieving guidelines for a dog
+4. `test_retriever_returns_results_for_adult_dog`: retriever returns at least one guideline for an adult dog with a walk task
+5. `test_retriever_senior_dog_gets_senior_guidelines`: a 9-year-old dog receives senior-specific walking advice (not generic adult advice)
+6. `test_retriever_kitten_gets_kitten_guidelines`: a cat aged 0 receives kitten-specific feeding guidelines
+7. `test_retriever_meds_guideline_always_present`: medication guideline is always retrieved when the meds category is requested
+8. `test_retriever_no_cross_species_bleed`: cat-specific guidelines do not appear when retrieving guidelines for a dog
 
 **What worked well:**
 - The greedy scheduler reliably fits tasks within the time budget
-- The RAG retriever correctly filters by species and age group — senior dog advice differs clearly from puppy advice
+- The RAG retriever correctly filters by species and age group: senior dog advice differs clearly from puppy advice
 - The delete-button table gives owners a natural way to trim AI suggestions
 
 **What didn't work as expected:**
 - Early Gemini model versions (`gemini-2.0-flash`, `gemini-2.0-flash-lite`) had zero free-tier quota; `gemini-2.5-flash` was the model that actually worked
-- Gemini sometimes wrapped JSON output in markdown code fences — solved with a regex strip before parsing
-- The initial reasoning prompt caused Gemini to cite internal guideline numbers (e.g., "as per guideline [2]") that users never see — fixed by explicitly instructing it not to cite numbers
+- Gemini sometimes wrapped JSON output in markdown code fences - solved with a regex strip before parsing
+- The initial reasoning prompt caused Gemini to cite internal guideline numbers (e.g., "as per guideline [2]") that users never see - fixed by explicitly instructing it not to cite numbers
 
 **What I learned:**
 Prompt wording has a large effect on output quality. Small changes, like "weave the reasoning naturally" vs. "cite the guidelines", produced very different user-facing results without changing any logic.
