@@ -6,7 +6,7 @@
 
 ## Demo
 
-[![Watch the demo](https://cdn.loom.com/sessions/thumbnails/01f96b958fe04b8d9961e6820424078f-with-play.gif)](https://www.loom.com/share/01f96b958fe04b8d9961e6820424078f)
+[![Watch the demo](https://img.shields.io/badge/Watch-Demo%20Video-blue?style=for-the-badge&logo=loom)](https://www.loom.com/share/01f96b958fe04b8d9961e6820424078f)
 
 ---
 
