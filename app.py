@@ -5,6 +5,35 @@ from pawpal_system import Task, Pet, Owner, Scheduler, DEFAULT_DURATIONS
 st.set_page_config(page_title="PawPal+", page_icon="🐾", layout="centered")
 st.title("🐾 PawPal+")
 
+st.markdown("""
+<style>
+/* Bigger padding on all buttons */
+div[data-testid="stButton"] > button {
+    padding: 0.5rem 2rem !important;
+    font-size: 1rem !important;
+}
+/* Keep delete buttons compact and centered */
+div[data-testid="stButton"] > button[key^="del"] {
+    padding: 0.25rem 0.5rem !important;
+    width: 100% !important;
+    justify-content: center !important;
+}
+</style>
+""", unsafe_allow_html=True)
+
+# ── Sidebar: AI settings ─────────────────────────────────────────────────────
+with st.sidebar:
+    st.header("AI Settings")
+    api_key = st.text_input(
+        "Google AI Studio API key",
+        type="password",
+        help="Enter your Google AI Studio key to enable AI-powered schedule reasoning (RAG).",
+    )
+    if api_key:
+        st.success("AI reasoning enabled")
+    else:
+        st.info("No API key — using basic reasoning")
+
 # ---------------------------------------------------------------------------
 # Owner
 # ---------------------------------------------------------------------------
@@ -38,8 +67,31 @@ if st.button("Add pet"):
     if pet_name in existing_names:
         st.error(f"A pet named '{pet_name}' is already added.")
     else:
-        st.session_state.pets.append(Pet(name=pet_name, species=species, age=int(age)))
+        new_pet = Pet(name=pet_name, species=species, age=int(age))
+        st.session_state.pets.append(new_pet)
         st.success(f"Added {pet_name}!")
+        if api_key:
+            from rag_advisor import suggest_tasks_for_pet
+            with st.spinner(f"Suggesting tasks for {pet_name}..."):
+                try:
+                    suggested = suggest_tasks_for_pet(new_pet, api_key)
+                    added = 0
+                    for t in suggested:
+                        task_id = f"task_{len(st.session_state.tasks) + 1}"
+                        new_task = Task(
+                            task_id=task_id,
+                            name=t["name"],
+                            category=t["category"],
+                            duration_minutes=int(t["duration_minutes"]),
+                            priority=int(t["priority"]),
+                            time_of_day=t.get("time_of_day"),
+                        )
+                        if new_task.is_valid():
+                            st.session_state.tasks.append({"task": new_task, "pet": pet_name})
+                            added += 1
+                    st.info(f"Added {added} suggested tasks for {pet_name}. Delete any you don't need.")
+                except Exception as exc:
+                    st.warning(f"Could not suggest tasks: {exc}")
 
 if st.session_state.pets:
     st.write("Current pets:")
@@ -98,18 +150,26 @@ else:
 
 if st.session_state.tasks:
     st.write("Current tasks:")
-    tasks_df = pd.DataFrame([
-        {
-            "pet": t["pet"],
-            "name": t["task"].name,
-            "category": t["task"].category,
-            "duration (min)": t["task"].duration_minutes,
-            "priority": t["task"].priority,
-            "time of day": t["task"].time_of_day or "anytime",
-        }
-        for t in st.session_state.tasks
-    ], index=range(1, len(st.session_state.tasks) + 1))
-    st.table(tasks_df)
+    COL_W = [0.4, 1.2, 2.2, 1.2, 1.4, 0.9, 1.3, 0.5]
+    hcols = st.columns(COL_W)
+    for col, label in zip(hcols, ["#", "Pet", "Name", "Category", "Duration (min)", "Priority", "Time of day", ""]):
+        col.markdown(f"<div style='text-align:center; font-weight:bold'>{label}</div>", unsafe_allow_html=True)
+    st.markdown("<hr style='margin:2px 0 8px 0; border-color:#444;'>", unsafe_allow_html=True)
+
+    to_delete = None
+    for i, entry in enumerate(st.session_state.tasks):
+        t = entry["task"]
+        rcols = st.columns(COL_W)
+        for col, val in zip(rcols, [str(i+1), entry["pet"], t.name, t.category,
+                                     str(t.duration_minutes), str(t.priority),
+                                     t.time_of_day or "anytime"]):
+            col.markdown(f"<div style='text-align:center'>{val}</div>", unsafe_allow_html=True)
+        if rcols[7].button("✕", key=f"del_{i}"):
+            to_delete = i
+
+    if to_delete is not None:
+        st.session_state.tasks.pop(to_delete)
+        st.rerun()
 
 st.divider()
 
@@ -151,6 +211,22 @@ if st.button("Generate schedule"):
 
         plans = scheduler.generate_all_plans()
         st.session_state.plans = plans
+
+        # RAG: generate AI reasoning for each plan if an API key is present
+        if api_key:
+            from rag_advisor import generate_ai_reasoning
+            ai_reasonings: dict[str, str | None] = {}
+            with st.spinner("Generating AI-powered advice..."):
+                for plan in plans:
+                    try:
+                        ai_reasonings[plan.pet.name] = generate_ai_reasoning(plan, api_key)
+                    except Exception as exc:
+                        ai_reasonings[plan.pet.name] = None
+                        st.warning(f"AI reasoning failed for {plan.pet.name}: {exc}")
+            st.session_state.ai_reasonings = ai_reasonings
+        else:
+            st.session_state.ai_reasonings = {}
+
         st.success("Schedule generated!")
 
 if "plans" in st.session_state and st.session_state.plans:
@@ -164,4 +240,9 @@ if "plans" in st.session_state and st.session_state.plans:
             delta=f"{rate:.0%} scheduled",
         )
         with st.expander(f"Reasoning — {plan.pet.name}"):
-            st.text(plan.reasoning())
+            ai_text = st.session_state.get("ai_reasonings", {}).get(plan.pet.name)
+            if ai_text:
+                st.caption("AI-powered reasoning (RAG — retrieved pet care guidelines)")
+                st.write(ai_text)
+            else:
+                st.text(plan.reasoning())
